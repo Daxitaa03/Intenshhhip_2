@@ -1,0 +1,482 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Realtime AI Chat</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <style>
+      :root {
+        color-scheme: dark;
+        --bg: #050816;
+        --panel: #0f172a;
+        --accent: #22c55e;
+        --accent-soft: rgba(34, 197, 94, 0.15);
+        --border-subtle: rgba(148, 163, 184, 0.35);
+        --text-main: #e5e7eb;
+        --text-muted: #9ca3af;
+        --danger: #f97373;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        font-family: system-ui, -apple-system, BlinkMacSystemFont, "SF Pro Text",
+          "Segoe UI", sans-serif;
+        background: radial-gradient(circle at top, #1e293b 0, #020617 55%);
+        color: var(--text-main);
+        min-height: 100vh;
+        display: flex;
+        align-items: stretch;
+        justify-content: center;
+        padding: 24px;
+      }
+
+      .shell {
+        display: flex;
+        flex-direction: column;
+        width: 100%;
+        max-width: 960px;
+        background: linear-gradient(145deg, #020617, #020714);
+        border-radius: 24px;
+        border: 1px solid rgba(148, 163, 184, 0.4);
+        box-shadow:
+          0 24px 80px rgba(15, 23, 42, 0.9),
+          0 0 0 1px rgba(15, 23, 42, 0.9);
+        overflow: hidden;
+        backdrop-filter: blur(24px);
+      }
+
+      .header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 16px 20px 14px;
+        border-bottom: 1px solid rgba(148, 163, 184, 0.28);
+        background: radial-gradient(circle at 0 0, rgba(34, 197, 94, 0.12), transparent 60%);
+      }
+
+      .title {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+
+      .logo-dot {
+        width: 22px;
+        height: 22px;
+        border-radius: 999px;
+        background: radial-gradient(circle at 30% 20%, #bbf7d0, #22c55e 55%, #15803d 100%);
+        box-shadow:
+          0 0 0 4px rgba(34, 197, 94, 0.18),
+          0 0 30px rgba(34, 197, 94, 0.55);
+      }
+
+      .title-text {
+        display: flex;
+        flex-direction: column;
+        gap: 1px;
+      }
+
+      .title-main {
+        font-size: 14px;
+        font-weight: 600;
+        letter-spacing: 0.03em;
+        text-transform: uppercase;
+      }
+
+      .title-sub {
+        font-size: 11px;
+        color: var(--text-muted);
+      }
+
+      .status-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 4px 9px;
+        border-radius: 999px;
+        background: rgba(15, 23, 42, 0.92);
+        border: 1px solid rgba(148, 163, 184, 0.45);
+        font-size: 11px;
+        color: var(--text-muted);
+      }
+
+      .status-dot {
+        width: 7px;
+        height: 7px;
+        border-radius: 999px;
+        background: radial-gradient(circle at 30% 20%, #bbf7d0, #22c55e 65%, #166534 100%);
+        box-shadow: 0 0 16px rgba(34, 197, 94, 0.9);
+      }
+
+      .status-pill[data-state="disconnected"] .status-dot {
+        background: radial-gradient(circle at 30% 20%, #fecaca, #f97373 65%, #b91c1c 100%);
+        box-shadow: 0 0 16px rgba(248, 113, 113, 0.75);
+      }
+
+      .status-pill[data-state="disconnected"] span:last-child {
+        color: #fecaca;
+      }
+
+      .main {
+        display: flex;
+        flex-direction: column;
+        height: 560px;
+      }
+
+      .messages {
+        flex: 1;
+        padding: 16px 20px;
+        overflow-y: auto;
+        background:
+          radial-gradient(circle at 0 0, rgba(56, 189, 248, 0.06), transparent 55%),
+          radial-gradient(circle at 100% 0, rgba(129, 140, 248, 0.06), transparent 55%),
+          radial-gradient(circle at 50% 100%, rgba(34, 197, 94, 0.1), transparent 60%),
+          #020617;
+      }
+
+      .messages-inner {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+
+      .message {
+        max-width: 82%;
+        padding: 10px 12px;
+        border-radius: 14px;
+        font-size: 13px;
+        line-height: 1.5;
+        border: 1px solid rgba(148, 163, 184, 0.28);
+      }
+
+      .message.user {
+        margin-left: auto;
+        background: radial-gradient(circle at 100% 0, rgba(34, 197, 94, 0.4), #16a34a 80%);
+        border-color: rgba(187, 247, 208, 0.7);
+        box-shadow:
+          0 0 0 1px rgba(34, 197, 94, 0.45),
+          0 12px 25px rgba(22, 163, 74, 0.45);
+      }
+
+      .message.assistant {
+        background: rgba(15, 23, 42, 0.92);
+        border-color: rgba(148, 163, 184, 0.6);
+        box-shadow: 0 10px 26px rgba(15, 23, 42, 0.85);
+      }
+
+      .message.system {
+        align-self: center;
+        max-width: 100%;
+        border-radius: 999px;
+        padding: 6px 12px;
+        background: rgba(15, 23, 42, 0.94);
+        border-style: dashed;
+        font-size: 11px;
+        color: var(--text-muted);
+      }
+
+      .input-row {
+        padding: 10px 16px 14px;
+        border-top: 1px solid rgba(148, 163, 184, 0.3);
+        background:
+          radial-gradient(circle at 0 0, rgba(34, 197, 94, 0.12), transparent 60%),
+          #020617;
+      }
+
+      form {
+        display: flex;
+        gap: 10px;
+        align-items: flex-end;
+      }
+
+      .textbox-shell {
+        position: relative;
+        flex: 1;
+        border-radius: 16px;
+        background: rgba(15, 23, 42, 0.96);
+        border: 1px solid rgba(148, 163, 184, 0.6);
+        padding: 7px 8px 7px 12px;
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+      }
+
+      textarea {
+        width: 100%;
+        border: none;
+        outline: none;
+        resize: none;
+        background: transparent;
+        color: var(--text-main);
+        font: inherit;
+        font-size: 13px;
+        max-height: 96px;
+      }
+
+      .helper-row {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        font-size: 11px;
+        color: var(--text-muted);
+      }
+
+      .chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 2px 7px;
+        border-radius: 999px;
+        background: rgba(15, 23, 42, 0.94);
+        border: 1px solid rgba(148, 163, 184, 0.6);
+      }
+
+      .chip-dot {
+        width: 8px;
+        height: 8px;
+        border-radius: 999px;
+        background: rgba(34, 197, 94, 0.85);
+        box-shadow: 0 0 12px rgba(34, 197, 94, 0.9);
+      }
+
+      button {
+        border-radius: 999px;
+        border: none;
+        padding: 10px 16px;
+        font-size: 13px;
+        font-weight: 600;
+        letter-spacing: 0.02em;
+        text-transform: uppercase;
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        background: radial-gradient(circle at 0 0, #22c55e, #16a34a 60%, #15803d 100%);
+        color: #022c22;
+        box-shadow:
+          0 0 0 1px rgba(22, 163, 74, 0.55),
+          0 16px 30px rgba(22, 163, 74, 0.7);
+        cursor: pointer;
+        transition: transform 0.12s ease, box-shadow 0.12s ease,
+          filter 0.12s ease, opacity 0.12s ease;
+        white-space: nowrap;
+      }
+
+      button span.kbd {
+        border-radius: 7px;
+        padding: 2px 7px;
+        background: rgba(15, 23, 42, 0.9);
+        border: 1px solid rgba(148, 163, 184, 0.75);
+        font-size: 10px;
+        text-transform: none;
+      }
+
+      button[disabled] {
+        opacity: 0.4;
+        cursor: default;
+        box-shadow:
+          0 0 0 1px rgba(148, 163, 184, 0.4),
+          0 6px 18px rgba(15, 23, 42, 0.75);
+        filter: grayscale(0.3);
+      }
+
+      button:not([disabled]):hover {
+        transform: translateY(-1px);
+        box-shadow:
+          0 0 0 1px rgba(74, 222, 128, 0.6),
+          0 18px 34px rgba(22, 163, 74, 0.85);
+        filter: saturate(1.25);
+      }
+
+      button:not([disabled]):active {
+        transform: translateY(0);
+        box-shadow:
+          0 0 0 1px rgba(74, 222, 128, 0.6),
+          0 10px 22px rgba(22, 163, 74, 0.8);
+      }
+
+      @media (max-width: 640px) {
+        body {
+          padding: 16px;
+        }
+
+        .shell {
+          border-radius: 18px;
+        }
+
+        .main {
+          height: 460px;
+        }
+
+        .message {
+          max-width: 90%;
+        }
+
+        button span.kbd {
+          display: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="shell">
+      <header class="header">
+        <div class="title">
+          <div class="logo-dot"></div>
+          <div class="title-text">
+            <div class="title-main">Realtime AI</div>
+            <div class="title-sub">FastAPI + WebSocket streaming</div>
+          </div>
+        </div>
+        <div class="status-pill" id="ws-status" data-state="disconnected">
+          <span class="status-dot"></span>
+          <span>Connecting…</span>
+        </div>
+      </header>
+
+      <main class="main">
+        <section class="messages" id="messages">
+          <div class="messages-inner" id="messages-inner">
+            <div class="message system">
+              Type a message and watch tokens stream back in realtime.
+            </div>
+          </div>
+        </section>
+
+        <section class="input-row">
+          <form id="chat-form">
+            <div class="textbox-shell">
+              <textarea
+                id="input"
+                rows="1"
+                placeholder="Ask anything…"
+                autocomplete="off"
+              ></textarea>
+              <div class="helper-row">
+                <span>Press Enter to send · Shift + Enter for newline</span>
+                <span class="chip">
+                  <span class="chip-dot"></span>
+                  <span id="model-label">LLM</span>
+                </span>
+              </div>
+            </div>
+            <button id="send-btn" type="submit">
+              <span>Send</span>
+              <span class="kbd">Enter</span>
+            </button>
+          </form>
+        </section>
+      </main>
+    </div>
+
+    <script>
+      const WS_URL =
+        (location.protocol === "https:" ? "wss://" : "ws://") +
+        location.host.replace(/:\d+$/, ":8000") +
+        "/ws";
+
+      const statusPill = document.getElementById("ws-status");
+      const messagesEl = document.getElementById("messages-inner");
+      const form = document.getElementById("chat-form");
+      const input = document.getElementById("input");
+      const sendBtn = document.getElementById("send-btn");
+
+      let ws = null;
+      let currentAssistantBubble = null;
+      let sessionId = crypto.randomUUID();
+
+      function setStatus(state, label) {
+        statusPill.dataset.state = state;
+        statusPill.querySelector("span:last-child").textContent = label;
+      }
+
+      function appendMessage(role, text) {
+        const div = document.createElement("div");
+        div.className = "message " + role;
+        div.textContent = text;
+        messagesEl.appendChild(div);
+        messagesEl.parentElement.scrollTop = messagesEl.parentElement.scrollHeight;
+        return div;
+      }
+
+      function ensureWS() {
+        if (ws && ws.readyState === WebSocket.OPEN) return;
+
+        ws = new WebSocket(WS_URL);
+        setStatus("connecting", "Connecting…");
+
+        ws.addEventListener("open", () => {
+          setStatus("connected", "Live");
+        });
+
+        ws.addEventListener("close", () => {
+          setStatus("disconnected", "Offline");
+          currentAssistantBubble = null;
+          setTimeout(ensureWS, 1000);
+        });
+
+        ws.addEventListener("error", () => {
+          setStatus("disconnected", "Error");
+        });
+
+        ws.addEventListener("message", (event) => {
+          try {
+            const msg = JSON.parse(event.data);
+            if (msg.type === "token") {
+              const text = msg.data?.text ?? "";
+              if (!currentAssistantBubble) {
+                currentAssistantBubble = appendMessage("assistant", text);
+              } else {
+                currentAssistantBubble.textContent += text;
+              }
+              messagesEl.parentElement.scrollTop =
+                messagesEl.parentElement.scrollHeight;
+            }
+          } catch (e) {
+            console.error("Bad message", e, event.data);
+          }
+        });
+      }
+
+      ensureWS();
+
+      form.addEventListener("submit", (e) => {
+        e.preventDefault();
+        const text = input.value.trim();
+        if (!text || !ws || ws.readyState !== WebSocket.OPEN) {
+          return;
+        }
+        appendMessage("user", text);
+        currentAssistantBubble = null;
+
+        ws.send(
+          JSON.stringify({
+            session_id: sessionId,
+            content: text,
+            metadata: {},
+          })
+        );
+
+        input.value = "";
+        input.style.height = "auto";
+      });
+
+      input.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" && !e.shiftKey) {
+          e.preventDefault();
+          form.requestSubmit();
+        }
+      });
+
+      input.addEventListener("input", () => {
+        input.style.height = "auto";
+        input.style.height = Math.min(input.scrollHeight, 96) + "px";
+      });
+    </script>
+  </body>
+  </html>
+
+
